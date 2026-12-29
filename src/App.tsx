@@ -90,8 +90,8 @@ export function App() {
       </div>
 
       <main className="list-scroll">
-        {pane === "usuals" && <UsualsPane list={list} />}
-        <div className="list" hidden={pane !== "list"}>
+        {/* Both stay on the page: in landscape the styles show them side by side. */}
+        <div className={pane === "list" ? "list" : "list off"}>
           <h1>To buy</h1>
           <p className="list-sub">
             {items.length === 1 ? "1 item" : `${items.length} items`}
@@ -130,6 +130,7 @@ export function App() {
             </div>
           )}
         </div>
+        <UsualsPane list={list} active={pane === "usuals"} />
       </main>
 
       {note && !settingsOpen && (
