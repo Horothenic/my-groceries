@@ -11,15 +11,11 @@ export function linkStatus(fileId: string): Promise<LinkStatus> {
   return call("status", { fileId })
 }
 
-export function startAlexaLink(fileId: string): Promise<{ code: string }> {
-  return call("alexa", { fileId })
-}
-
 export function createClaudeLink(fileId: string): Promise<{ key: string }> {
   return call("claude", { fileId })
 }
 
-export function removeLink(fileId: string, kind: keyof LinkStatus): Promise<LinkStatus> {
+export function removeLink(fileId: string, kind: "alexa" | "claude"): Promise<LinkStatus> {
   return call("remove", { fileId, kind })
 }
 

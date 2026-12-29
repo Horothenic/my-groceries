@@ -5,7 +5,6 @@ import {
   integrationsAvailable,
   linkStatus,
   removeLink,
-  startAlexaLink,
   type LinkStatus,
 } from "./integrations"
 import { listError } from "./useGroceries"
@@ -15,10 +14,9 @@ export function IntegrationSettings({ fileId }: { fileId: string | null }) {
   const [status, setStatus] = useState<LinkStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [code, setCode] = useState("")
   const [key, setKey] = useState("")
   const [copied, setCopied] = useState(false)
-  const [confirming, setConfirming] = useState<keyof LinkStatus | null>(null)
+  const [confirming, setConfirming] = useState<"alexa" | "claude" | null>(null)
   const available = fileId !== null && integrationsAvailable()
 
   useEffect(() => {
@@ -30,18 +28,17 @@ export function IntegrationSettings({ fileId }: { fileId: string | null }) {
           if (!current) return
           setStatus(next)
           setError("")
-          if (next.alexa) setCode("")
         },
         (caught) => current && setError(listError(caught)),
       )
     void check()
-    // While a code is on screen, notice when Alexa accepts it.
-    const timer = code ? window.setInterval(check, 5000) : 0
+    // Alexa is connected from its own app, so look again on the way back.
+    window.addEventListener("focus", check)
     return () => {
       current = false
-      window.clearInterval(timer)
+      window.removeEventListener("focus", check)
     }
-  }, [available, fileId, code])
+  }, [available, fileId])
 
   async function run(work: (id: string) => Promise<void>) {
     if (!fileId) return
@@ -57,7 +54,7 @@ export function IntegrationSettings({ fileId }: { fileId: string | null }) {
     }
   }
 
-  const disconnect = (kind: keyof LinkStatus) => (
+  const disconnect = (kind: "alexa" | "claude") => (
     <button
       type="button"
       className="text-danger"
@@ -89,29 +86,14 @@ export function IntegrationSettings({ fileId }: { fileId: string | null }) {
               <div className="share-member">
                 <span>
                   <span className="source-name">Alexa</span>
-                  <span className="opt-sub">{status?.alexa ? "Connected" : "Add items by voice."}</span>
+                  <span className="opt-sub">{status?.alexa ? "Connected · In development" : "In development"}</span>
                 </span>
-                {status?.alexa ? (
-                  disconnect("alexa")
-                ) : (
-                  <button
-                    type="button"
-                    className="menu-btn"
-                    disabled={busy || !status}
-                    onClick={() => void run(async (id) => setCode((await startAlexaLink(id)).code))}
-                  >
-                    {code ? "New code" : "Connect"}
-                  </button>
-                )}
+                {status?.alexa && disconnect("alexa")}
               </div>
-              {code && (
-                <div>
-                  <p className="code-big">{code}</p>
-                  <p className="share-text">
-                    Say “Alexa, abre mis compras”, then “el código es” and these six digits. In English: “Alexa, open my groceries”, then “the
-                    code is”. It works for 10 minutes.
-                  </p>
-                </div>
+              {status && !status.alexa && (
+                <p className="share-text">
+                  Adding items by voice only works on the developer’s own Echo devices for now. It isn’t in the Alexa store.
+                </p>
               )}
               <div className="share-member">
                 <span>

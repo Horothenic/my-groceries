@@ -1,4 +1,4 @@
-import { APP_KEY, mergeGroceries, parseGroceries, sameGroceries, serializeGroceries, type Groceries } from "../../src/groceries"
+import { APP_KEY, emptyGroceries, mergeGroceries, parseGroceries, sameGroceries, serializeGroceries, type Groceries } from "../../src/groceries"
 import type { Env } from "./index"
 
 export class GoogleError extends Error {}
@@ -33,6 +33,52 @@ export async function refreshGoogleToken(
   }
   if (response.ok && tokens.access_token) return { ...tokens, access_token: tokens.access_token }
   throw new GoogleError(tokens.error === "invalid_grant" || tokens.error === "invalid_token" ? "auth" : "network")
+}
+
+export type FoundList = { id: string; owned: boolean; owner: string }
+
+/** The lists this account can edit and already opened with the app. A shared one goes first, as in the app. */
+export async function findLists(token: string): Promise<FoundList[]> {
+  const query = `trashed = false and appProperties has { key='app' and value='${APP_KEY}' }`
+  const fields = "files(id,ownedByMe,owners(displayName),capabilities(canEdit))"
+  const response = await driveFetch(
+    `${FILES}?spaces=drive&pageSize=20&orderBy=${encodeURIComponent("modifiedTime desc")}&fields=${fields}&q=${encodeURIComponent(query)}`,
+    token,
+  )
+  const { files = [] } = (await response.json()) as {
+    files?: { id: string; ownedByMe?: boolean; owners?: { displayName?: string }[]; capabilities?: { canEdit?: boolean } }[]
+  }
+  return files
+    .filter((file) => file.capabilities?.canEdit)
+    .map((file) => ({ id: file.id, owned: file.ownedByMe === true, owner: file.owners?.[0]?.displayName ?? "" }))
+    .sort((a, b) => Number(a.owned) - Number(b.owned))
+}
+
+/** For someone who starts with Alexa and never opened the app. */
+export async function createList(env: Env, refreshToken: string): Promise<string> {
+  const { access_token } = await refreshGoogleToken(env, refreshToken)
+  const response = await driveFetch(`${FILES}?fields=id`, access_token, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "my-groceries.json",
+      mimeType: "application/json",
+      writersCanShare: false,
+      appProperties: { app: APP_KEY },
+    }),
+  })
+  const { id } = (await response.json()) as { id: string }
+  await upload(access_token, id, emptyGroceries())
+  return id
+}
+
+/** Drive's own id for whoever signed in. It needs no permission beyond `drive.file`. */
+export async function googleUserId(env: Env, refreshToken: string): Promise<string> {
+  const { access_token } = await refreshGoogleToken(env, refreshToken)
+  const response = await driveFetch("https://www.googleapis.com/drive/v3/about?fields=user(permissionId)", access_token)
+  const id = ((await response.json()) as { user?: { permissionId?: string } }).user?.permissionId
+  if (!id) throw new GoogleError("network")
+  return id
 }
 
 /** Fails unless this account can edit the file and the file is one of ours. */

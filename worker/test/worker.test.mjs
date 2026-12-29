@@ -1,7 +1,7 @@
 /** Runs the Worker in Cloudflare's own runtime with Google, Drive and Amazon's certificate faked. */
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { createSign, randomUUID } from "node:crypto"
+import { createHash, createSign, randomUUID } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -15,7 +15,8 @@ const FILE = "drive-file-0001"
 const CHAIN = "https://s3.amazonaws.com/echo.api/echo-api-cert.pem"
 let dir, mf, kv, leafKey
 const pem = {}
-const google = { doc: null, dead: false }
+const google = { doc: null, dead: false, lists: [], user: "111", created: 0 }
+const tokens = {}
 
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "my-groceries-"))
@@ -41,7 +42,7 @@ before(async () => {
     compatibilityDate: "2025-11-01",
     compatibilityFlags: ["nodejs_compat"],
     kvNamespaces: ["SESSIONS"],
-    bindings: { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", ALLOWED_ORIGINS: ORIGIN, ALEXA_SKILL_ID: SKILL },
+    bindings: { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", ALLOWED_ORIGINS: ORIGIN, ALEXA_SKILL_ID: SKILL, ALEXA_CLIENT_SECRET: "alexa-secret" },
     outboundService: outbound, // every fetch the Worker makes
   }))
   kv = await mf.getKVNamespace("SESSIONS")
@@ -57,11 +58,17 @@ async function outbound(request) {
   const url = new URL(request.url)
   if (url.hostname === "oauth2.googleapis.com") {
     if (google.dead) return Response.json({ error: "invalid_grant" }, { status: 400 })
-    return Response.json({ access_token: "access-1", expires_in: 3600 })
+    return Response.json({ access_token: "access-1", expires_in: 3600, refresh_token: "refresh-1" })
   }
   if (url.href === CHAIN) return new Response(pem.good)
   if (url.href === CHAIN.replace("cert", "other")) return new Response(pem.other)
   assert.equal(request.headers.get("Authorization"), "Bearer access-1")
+  if (url.pathname.endsWith("/about")) return Response.json({ user: { permissionId: google.user } })
+  if (url.pathname === "/drive/v3/files") {
+    if (request.method === "GET") return Response.json({ files: google.lists })
+    google.created += 1
+    return Response.json({ id: FILE })
+  }
   if (!url.pathname.endsWith(FILE)) return new Response("", { status: 404 })
   if (request.method === "PATCH") {
     google.doc = await request.json()
@@ -82,7 +89,7 @@ async function link(action, extra = {}, headers = { Origin: ORIGIN }) {
 }
 
 async function alexa(intent, slots = {}, options = {}) {
-  const user = { userId: options.user ?? "amzn-user" }
+  const user = { userId: "amzn-user", accessToken: "token" in options ? options.token : tokens.main }
   const body = JSON.stringify({
     session: { new: options.fresh ?? true, user },
     context: { System: { application: { applicationId: options.skill ?? SKILL }, user } },
@@ -101,7 +108,55 @@ async function alexa(intent, slots = {}, options = {}) {
     body: options.tamper ? body.replace("es-MX", "en-US") : body,
   })
   const data = await response.json()
-  return { status: response.status, say: data.response?.outputSpeech?.text, end: data.response?.shouldEndSession }
+  return {
+    status: response.status,
+    say: data.response?.outputSpeech?.text,
+    end: data.response?.shouldEndSession,
+    ...(data.response?.card ? { card: data.response.card.type } : {}),
+  }
+}
+
+const REDIRECT = "https://pitangui.amazon.com/api/skill/link/M123"
+const VERIFIER = "a-verifier-only-amazon-knows-0123456789abcdef"
+const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url")
+const get = (path, headers = {}) => mf.dispatchFetch(`https://worker${path}`, { redirect: "manual", headers })
+
+function authorize(extra = {}) {
+  const query = { client_id: "alexa", response_type: "code", state: "amazon-state", redirect_uri: REDIRECT, code_challenge: CHALLENGE, code_challenge_method: "S256", ...extra }
+  return get(`/alexa/authorize?${new URLSearchParams(query)}`, { "Accept-Language": "es-MX,es" })
+}
+
+/** Enables the skill like a person would: Alexa's page, Google, then the page with the lists. */
+async function signIn(extra) {
+  const start = await authorize(extra)
+  const cookie = start.headers.get("Set-Cookie").split(";")[0]
+  const state = new URL(start.headers.get("Location")).searchParams.get("state")
+  return { cookie, callback: `/auth/callback?state=${state}&code=google-code` }
+}
+
+async function choose(cookie, list, origin = "https://worker") {
+  const response = await mf.dispatchFetch("https://worker/alexa/choose", {
+    method: "POST", redirect: "manual",
+    headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/x-www-form-urlencoded" },
+    body: list === undefined ? "" : `list=${list}`,
+  })
+  return { status: response.status, to: response.headers.get("Location") && new URL(response.headers.get("Location")) }
+}
+
+async function token(form) {
+  const response = await mf.dispatchFetch("https://worker/alexa/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: "alexa", client_secret: "alexa-secret", ...form }).toString(),
+  })
+  return { status: response.status, body: await response.json() }
+}
+
+const trade = (code, extra = {}) => token({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: VERIFIER, ...extra })
+
+async function linkAlexa(list = 0) {
+  const { cookie, callback } = await signIn()
+  await get(callback, { Cookie: cookie })
+  return (await trade((await choose(cookie, list)).to.searchParams.get("code"))).body
 }
 
 async function claude(path, key, body) {
@@ -114,16 +169,16 @@ async function claude(path, key, body) {
 test("refuses requests that Alexa did not sign", async () => {
   google.doc = empty()
   assert.equal((await alexa("ReadIntent")).status, 200)
+  assert.equal((await alexa("ReadIntent", {}, { skill: "amzn1.ask.skill.someone-else" })).status, 401)
   for (const bad of [
     { tamper: true },
     { age: 200_000 },
-    { skill: "amzn1.ask.skill.someone-else" },
     { key: pem.otherKey },
     { chain: CHAIN.replace("cert", "other"), key: pem.otherKey },
     { chain: "https://evil.example/echo.api/cert.pem" },
     { chain: "https://s3.amazonaws.com/echo.api/../evil/cert.pem" },
     { chain: "http://s3.amazonaws.com/echo.api/echo-api-cert.pem" },
-  ]) assert.equal((await alexa("ReadIntent", {}, bad)).status, 401, JSON.stringify(Object.keys(bad)))
+  ]) assert.equal((await alexa("ReadIntent", {}, bad)).status, 400, JSON.stringify(Object.keys(bad)))
 })
 
 test("links need the app, a session and a list this account can edit", async () => {
@@ -134,15 +189,94 @@ test("links need the app, a session and a list this account can edit", async () 
   assert.deepEqual((await link("status")).body, { alexa: false, claude: false })
 })
 
-test("Alexa pairs with a code, then adds, reads and removes", async () => {
+test("anyone can link their own Alexa by signing in", async () => {
+  const mine = { id: FILE, ownedByMe: true, capabilities: { canEdit: true } }
+  const shared = { id: "other-file", ownedByMe: false, owners: [{ displayName: "Ana <b>" }], capabilities: { canEdit: true } }
+  google.lists = [mine, shared, { id: "read-only", capabilities: { canEdit: false } }]
+  const { cookie, callback } = await signIn()
+  const page = await (await get(callback, { Cookie: cookie })).text()
+  assert.match(page, /Lista de Ana &#60;b&#62;[\s\S]*Tu lista/)
+  assert.equal(page.match(/type="radio"/g).length, 2)
+
+  const { status, to } = await choose(cookie, 1)
+  assert.equal(status, 303)
+  assert.equal(to.origin + to.pathname, REDIRECT)
+  assert.equal(to.searchParams.get("state"), "amazon-state")
+  const { body } = await trade(to.searchParams.get("code"))
+  assert.deepEqual([body.token_type, body.expires_in], ["bearer", 3600])
+  assert.equal((await trade(to.searchParams.get("code"))).body.error, "invalid_grant", "a code works once")
+  assert.equal((await choose(cookie, 1)).status, 400, "and so does the page")
+  tokens.main = body.access_token
+
+  const renewed = await token({ grant_type: "refresh_token", refresh_token: body.refresh_token })
+  assert.equal(renewed.status, 200)
   google.doc = empty()
-  assert.match((await alexa("AddIntent", { item: "leche" })).say, /Falta conectar/)
-  assert.match((await alexa("PairIntent", { code: "12" })).say, /no funciona/)
-  const { code } = (await link("alexa")).body
-  assert.match(code, /^[1-9]\d{5}$/)
-  assert.match((await alexa("PairIntent", { code })).say, /Listo/)
-  assert.match((await alexa("PairIntent", { code }, { user: "second" })).say, /no funciona/)
+  assert.equal((await alexa("ReadIntent", {}, { token: renewed.body.access_token })).say, "La lista está vacía.")
+  assert.equal((await alexa("ReadIntent", {}, { token: body.refresh_token })).card, "LinkAccount", "a refresh token opens nothing")
   assert.equal((await link("status")).body.alexa, true)
+})
+
+test("linking refuses whoever is not Alexa or not the same browser", async () => {
+  for (const bad of [
+    { client_id: "other" }, { state: "" }, { code_challenge_method: "plain" },
+    { redirect_uri: "https://evil.example/api/skill/link/M1" }, { redirect_uri: "https://pitangui.amazon.com.evil.example/api/skill/link/M1" },
+    { redirect_uri: "http://pitangui.amazon.com/api/skill/link/M1" }, { redirect_uri: "https://pitangui.amazon.com/elsewhere" },
+  ]) assert.equal((await authorize(bad)).status, 400, JSON.stringify(bad))
+
+  const other = await signIn()
+  assert.equal((await get(other.callback)).status, 400, "no cookie")
+  const { cookie, callback } = await signIn()
+  assert.equal((await choose(cookie, 0)).status, 400, "before signing in")
+  await get(callback, { Cookie: cookie })
+  assert.equal((await choose(cookie, 0, "https://evil.example")).status, 400)
+  assert.equal((await choose(cookie, 9)).status, 400)
+  const code = (await choose(cookie, 1)).to.searchParams.get("code")
+  assert.equal((await trade(code, { client_secret: "guess" })).status, 401)
+  assert.equal((await trade(code, { code_verifier: "guess" })).body.error, "invalid_grant")
+  assert.equal((await token({ grant_type: "refresh_token", refresh_token: "refresh.abc.00" })).body.error, "invalid_grant")
+  assert.equal((await alexa("ReadIntent", {}, { token: tokens.main.replace(/.$/, (c) => (c === "0" ? "1" : "0")) })).card, "LinkAccount")
+
+  const plain = await signIn({ code_challenge: "", code_challenge_method: "" })
+  await get(plain.callback, { Cookie: plain.cookie })
+  const plainCode = (await choose(plain.cookie, 1)).to.searchParams.get("code")
+  assert.equal((await token({ grant_type: "authorization_code", code: plainCode, redirect_uri: REDIRECT })).status, 200, "PKCE is optional")
+
+  const cancelled = await signIn()
+  const page = await get(cancelled.callback.replace("code=google-code", "error=access_denied"), { Cookie: cancelled.cookie })
+  assert.match(await page.text(), /No se pudo conectar/)
+})
+
+test("someone without a list gets one", async () => {
+  const lists = google.lists
+  google.lists = []
+  const before = google.created
+  const { cookie, callback } = await signIn()
+  assert.match(await (await get(callback, { Cookie: cookie })).text(), /Crear mi lista/)
+  assert.equal((await choose(cookie)).status, 303)
+  assert.equal(google.created, before + 1)
+  assert.deepEqual(google.doc.items, [])
+  google.lists = lists
+})
+
+test("each member's Alexa is their own", async () => {
+  google.doc = empty()
+  google.user = "222"
+  const ana = (await linkAlexa(1)).access_token
+  assert.equal((await alexa("ReadIntent", {}, { token: ana })).say, "La lista está vacía.")
+  assert.equal((await link("remove", { kind: "alexa" })).body.alexa, false)
+  assert.equal((await alexa("ReadIntent", {}, { token: ana })).card, "LinkAccount")
+  google.user = "111"
+  assert.equal((await link("status")).body.alexa, true)
+  assert.equal((await alexa("ReadIntent")).say, "La lista está vacía.")
+})
+
+test("Alexa adds, reads and removes", async () => {
+  google.doc = empty()
+  const unlinked = await alexa("AddIntent", { item: "leche" }, { token: undefined })
+  assert.match(unlinked.say, /conecta tu cuenta/)
+  assert.deepEqual([unlinked.card, unlinked.end], ["LinkAccount", true])
+  assert.match((await alexa("AMAZON.HelpIntent", {}, { token: undefined })).say, /Puedes decir/)
+  assert.deepEqual(names(), [])
 
   const added = await alexa("AddIntent", { item: "leche, 2 kilos de tomate y pan" })
   assert.deepEqual(added, { status: 200, say: "Agregué leche, 2 kilos de tomate y pan.", end: true })
@@ -154,7 +288,9 @@ test("Alexa pairs with a code, then adds, reads and removes", async () => {
   assert.equal((await alexa("RemoveIntent", { item: "caviar" })).say, "No encontré caviar en la lista.")
   assert.deepEqual(names(), ["Huevos", "Leche", "Tomate"])
   assert.equal((await alexa("AddIntent", { item: "two apples" }, { locale: "en-US" })).say, "Added 2 apples.")
-  assert.match((await alexa(null)).say, /Mis compras/)
+  const launch = await alexa(null)
+  assert.match(launch.say, /Mis compras.*\?$/)
+  assert.equal(launch.end, false)
 })
 
 test("Alexa uses the usual and says it back", async () => {
@@ -198,14 +334,10 @@ test("Claude reads the list and marks items as bought", async () => {
 
 test("a dead Google sign-in is explained, and disconnecting works", async () => {
   google.dead = true
-  assert.match((await alexa("ReadIntent")).say, /Perdí el acceso/)
+  const dead = await alexa("ReadIntent")
+  assert.match(dead.say, /Perdí el acceso/)
+  assert.equal(dead.card, "LinkAccount")
   google.dead = false
   await link("remove", { kind: "alexa" })
-  assert.match((await alexa("ReadIntent")).say, /Falta conectar/)
-})
-
-test("wrong codes run out", async () => {
-  for (let i = 0; i < 5; i += 1) await alexa("PairIntent", { code: "999" }, { user: "guesser" })
-  const { code } = (await link("alexa")).body
-  assert.match((await alexa("PairIntent", { code }, { user: "guesser" })).say, /muchos intentos/)
+  assert.equal((await alexa("ReadIntent")).card, "LinkAccount")
 })

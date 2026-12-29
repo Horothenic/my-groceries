@@ -62,21 +62,6 @@
           ]
         },
         {
-          "name": "PairIntent",
-          "slots": [
-            {
-              "name": "code",
-              "type": "AMAZON.NUMBER"
-            }
-          ],
-          "samples": [
-            "the code is {code}",
-            "my code is {code}",
-            "code {code}",
-            "that the code is {code}"
-          ]
-        },
-        {
           "name": "AMAZON.HelpIntent",
           "samples": []
         },

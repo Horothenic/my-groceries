@@ -1,7 +1,7 @@
 import { removeItems, type Groceries } from "../../src/groceries"
 import { changeList, readList, type ListAccess } from "./google"
 import type { Env } from "./index"
-import { findAccess } from "./links"
+import { findClaudeAccess } from "./links"
 
 /** GET /v1/list */
 export async function listForClaude(request: Request, env: Env): Promise<object> {
@@ -30,7 +30,7 @@ function describe(doc: Groceries) {
 
 async function requireKey(request: Request, env: Env): Promise<ListAccess> {
   const key = /^Bearer (mg_[0-9a-f]{64})$/.exec(request.headers.get("Authorization") ?? "")?.[1]
-  const access = key ? await findAccess(env, "claude", key) : null
+  const access = key ? await findClaudeAccess(env, key) : null
   if (!access) throw new Error("auth")
   return access
 }

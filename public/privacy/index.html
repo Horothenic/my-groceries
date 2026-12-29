@@ -39,8 +39,8 @@
       <p>My Groceries’ use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
       <h2>Alexa and Claude</h2>
-      <p>Both are optional and off until you connect them in Settings. To let them work while the app is closed, our Worker keeps the list’s file id and a refresh token for that connection, next to a one-way hash of your Alexa account’s id for this skill, or of the key you gave Claude. When you use them, the Worker reads and updates your Drive file. It does not keep a copy of the list or of what you said.</p>
-      <p>What Alexa says aloud goes through Amazon, and what Claude reads goes through Anthropic, under their own policies. Signing out of the app does not end these connections. Disconnect them in Settings and their stored records are deleted.</p>
+      <p>Both are optional and off until you connect them: Claude in Settings, Alexa from the Alexa app. The Alexa skill is in development and only works on the developer’s own devices. To let them work while the app is closed, our Worker keeps the list’s file id and a refresh token for that connection, and Drive’s id for your account for Alexa, or a one-way hash of the key you gave Claude. When you use them, the Worker reads and updates your Drive file. It does not keep a copy of the list or of what you said.</p>
+      <p>What Alexa says aloud goes through Amazon, and what Claude reads goes through Anthropic, under their own policies. Signing out of the app does not end these connections. Disconnect them in Settings and their stored records are deleted. An Alexa connection nobody uses for a year is deleted too.</p>
 
       <h2>What this site does not collect</h2>
       <p>The site does not sell information, show ads, or use an analytics service.</p>

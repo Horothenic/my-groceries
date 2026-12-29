@@ -1,12 +1,12 @@
 import { addItems, findItem, parseSpoken, productKey, removeItems, type Item } from "../../src/groceries"
+import { alexaAccess } from "./alexaLink"
 import { verifyAlexa } from "./alexaVerify"
 import { changeList, GoogleError, readList, type ListAccess } from "./google"
 import type { Env } from "./index"
-import { findAccess, pairAlexa } from "./links"
 
 type AlexaRequest = {
-  session?: { new?: boolean; user?: { userId?: string } }
-  context?: { System?: { application?: { applicationId?: string }; user?: { userId?: string } } }
+  session?: { new?: boolean }
+  context?: { System?: { application?: { applicationId?: string }; user?: { accessToken?: string } } }
   request: {
     type: string
     locale?: string
@@ -14,7 +14,8 @@ type AlexaRequest = {
   }
 }
 
-type Reply = { say: string; ask?: string }
+/** `link` shows the card that opens account linking in the Alexa app. */
+type Reply = { say: string; ask?: string; link?: boolean }
 type Language = "es" | "en"
 
 const READ_LIMIT = 15
@@ -24,13 +25,10 @@ const TEXT = {
     and: "y",
     of: " de ",
     ask: "¿Algo más?",
-    welcome: "Mis compras. Di, por ejemplo: agrega leche y pan.",
-    help: "Puedes decir: agrega leche, quita el pan, o qué hay en la lista. ¿Qué hacemos?",
-    pairFirst: "Falta conectar tu lista. En la app My Groceries, abre Settings, toca Connect en Alexa, y dime: el código es, y los seis números.",
-    paired: "Listo, ya estoy conectada a tu lista. Di, por ejemplo: agrega leche.",
-    wrongCode: "Ese código no funciona. Revisa el número en la app y dime: el código es, y los seis números.",
-    blocked: "Fueron muchos intentos. Espera diez minutos y pide un código nuevo en la app.",
-    notHeard: "No entendí el producto. Di, por ejemplo: agrega leche.",
+    welcome: "Bienvenido a Mis compras. ¿Qué agrego a tu lista?",
+    help: "Mis compras lleva tu lista del súper. Puedes decir: agrega leche, quita el pan, o qué hay en la lista. ¿Qué hacemos?",
+    linkFirst: "Para empezar, conecta tu cuenta de Google. Abre la app de Alexa, donde te dejé una tarjeta para hacerlo.",
+    notHeard: "No entendí el producto. ¿Qué agrego?",
     added: (what: string) => `Agregué ${what}.`,
     removed: (what: string) => `Quité ${what}.`,
     missing: (what: string) => `No encontré ${what} en la lista.`,
@@ -38,20 +36,17 @@ const TEXT = {
     list: (count: number, what: string) => (count === 1 ? `Falta comprar ${what}.` : `Faltan ${count} cosas: ${what}.`),
     more: (count: number) => `${count} más`,
     bye: "Listo.",
-    relink: "Perdí el acceso a tu lista. Vuelve a conectar Alexa en los ajustes de My Groceries.",
+    relink: "Perdí el acceso a tu lista. En la app de Alexa, desactiva Mis compras y actívala otra vez para conectar tu cuenta.",
     failed: "No pude abrir la lista. Intenta otra vez en un momento.",
   },
   en: {
     and: "and",
     of: " of ",
     ask: "Anything else?",
-    welcome: "My Groceries. Say, for example: add milk and bread.",
-    help: "You can say: add milk, remove bread, or what's on the list. What would you like?",
-    pairFirst: "Your list isn't connected yet. In the My Groceries app, open Settings, tap Connect next to Alexa, and tell me: the code is, and the six digits.",
-    paired: "Done, I'm connected to your list. Say, for example: add milk.",
-    wrongCode: "That code doesn't work. Check the number in the app and tell me: the code is, and the six digits.",
-    blocked: "That was too many tries. Wait ten minutes and ask for a new code in the app.",
-    notHeard: "I didn't catch the item. Say, for example: add milk.",
+    welcome: "Welcome to My Groceries. What should I add to your list?",
+    help: "My Groceries keeps your shopping list. You can say: add milk, remove bread, or what's on the list. What would you like?",
+    linkFirst: "To get started, connect your Google account. Open the Alexa app, where I left you a card to do it.",
+    notHeard: "I didn't catch the item. What should I add?",
     added: (what: string) => `Added ${what}.`,
     removed: (what: string) => `Removed ${what}.`,
     missing: (what: string) => `I couldn't find ${what} on the list.`,
@@ -59,14 +54,19 @@ const TEXT = {
     list: (count: number, what: string) => (count === 1 ? `You need ${what}.` : `You need ${count} things: ${what}.`),
     more: (count: number) => `${count} more`,
     bye: "Done.",
-    relink: "I lost access to your list. Connect Alexa again in the My Groceries settings.",
+    relink: "I lost access to your list. In the Alexa app, disable My Groceries and enable it again to connect your account.",
     failed: "I couldn't open the list. Try again in a moment.",
   },
 }
 
 export async function handleAlexa(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const raw = await request.text()
-  await verifyAlexa(request, raw)
+  try {
+    await verifyAlexa(request, raw)
+  } catch {
+    // Amazon checks that a request it did not sign gets exactly this.
+    return Response.json({ error: "signature" }, { status: 400 })
+  }
   const data = JSON.parse(raw) as AlexaRequest
   if (!env.ALEXA_SKILL_ID || data.context?.System?.application?.applicationId !== env.ALEXA_SKILL_ID) throw new Error("auth")
   if (data.request.type === "SessionEndedRequest") return Response.json({ version: "1.0", response: {} })
@@ -74,13 +74,14 @@ export async function handleAlexa(request: Request, env: Env, ctx: ExecutionCont
   const language: Language = data.request.locale?.startsWith("es") ? "es" : "en"
   const reply = await answer(data, env, ctx, language).catch((error: unknown): Reply => {
     const dead = error instanceof GoogleError && error.message !== "network"
-    return { say: dead ? TEXT[language].relink : TEXT[language].failed }
+    return dead ? { say: TEXT[language].relink, link: true } : { say: TEXT[language].failed }
   })
   return Response.json({
     version: "1.0",
     response: {
       outputSpeech: { type: "PlainText", text: reply.ask && reply.ask !== reply.say ? `${reply.say} ${reply.ask}` : reply.say },
       ...(reply.ask ? { reprompt: { outputSpeech: { type: "PlainText", text: reply.ask } } } : {}),
+      ...(reply.link ? { card: { type: "LinkAccount" } } : {}),
       shouldEndSession: !reply.ask,
     },
   })
@@ -90,8 +91,6 @@ async function answer(data: AlexaRequest, env: Env, ctx: ExecutionContext, langu
   const t = TEXT[language]
   const intent = data.request.type === "IntentRequest" ? data.request.intent : undefined
   const slot = (name: string) => intent?.slots?.[name]?.value?.trim() ?? ""
-  const userId = data.context?.System?.user?.userId ?? data.session?.user?.userId ?? ""
-  if (!userId) throw new Error("auth")
   /** "Alexa, tell my groceries to add milk" is one shot; inside an open session, keep listening. */
   const more = data.session?.new === false ? { ask: t.ask } : {}
 
@@ -100,18 +99,17 @@ async function answer(data: AlexaRequest, env: Env, ctx: ExecutionContext, langu
     case "AMAZON.CancelIntent":
     case "AMAZON.NoIntent":
       return { say: t.bye }
-    case "PairIntent": {
-      const result = await pairAlexa(env, userId, slot("code").replace(/\D/g, ""))
-      if (result === "ok") return { say: t.paired, ask: t.paired }
-      return result === "blocked" ? { say: t.blocked } : { say: t.wrongCode, ask: t.wrongCode }
-    }
+    case "AMAZON.HelpIntent":
+    case "AMAZON.FallbackIntent":
+      return { say: t.help, ask: t.help }
   }
 
-  const access = await findAccess(env, "alexa", userId)
-  if (!access) return { say: t.pairFirst, ask: t.pairFirst }
+  const access = await alexaAccess(env, data.context?.System?.user?.accessToken)
+  if (!access) return { say: t.linkFirst, link: true }
 
   switch (intent?.name) {
     case undefined:
+    case "AMAZON.NavigateHomeIntent":
       return { say: t.welcome, ask: t.welcome }
     case "AddIntent":
       return { ...(await add(env, ctx, access, slot("item") || slot("product"), language)), ...more }
@@ -133,7 +131,7 @@ async function answer(data: AlexaRequest, env: Env, ctx: ExecutionContext, langu
       return { say: t.list(items.length, join(names, language)), ...more }
     }
     default:
-      return { say: t.help, ask: t.help }
+      throw new Error("intent")
   }
 }
 

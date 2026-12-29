@@ -1,5 +1,7 @@
 import { handleAlexa } from "./alexa"
+import { alexaToken, chooseList, finishLinking, startLinking } from "./alexaLink"
 import { listForClaude, markBought } from "./claude"
+import { pkceChallenge, randomId } from "./crypto"
 import { GoogleError, refreshGoogleToken } from "./google"
 import { handleLinks } from "./links"
 
@@ -15,12 +17,15 @@ export type Env = {
   ALLOWED_ORIGINS: string
   /** The skill's id, "amzn1.ask.skill.…". Requests from any other skill are refused. */
   ALEXA_SKILL_ID: string
+  /** The account linking secret, also typed in the skill's settings. */
+  ALEXA_CLIENT_SECRET: string
 }
 
 type AuthState = {
   verifier: string
   returnTo: string
-  origin: string
+  /** Set when the sign-in is to link Alexa, not for the app. */
+  linking?: string
 }
 
 type SessionRecord = {
@@ -51,6 +56,9 @@ export default {
         requireOrigin(request, env)
         return cors(request, env, json(await handleLinks(url.pathname.slice("/links/".length), request, env)))
       }
+      if (url.pathname === "/alexa/authorize" && request.method === "GET") return await startAlexaAuth(request, env, url)
+      if (url.pathname === "/alexa/choose" && request.method === "POST") return await finishLinking(request, env, url)
+      if (url.pathname === "/alexa/token" && request.method === "POST") return await alexaToken(request, env)
       if (url.pathname === "/alexa" && request.method === "POST") return await handleAlexa(request, env, ctx)
       if (url.pathname === "/v1/list" && request.method === "GET") return json(await listForClaude(request, env))
       if (url.pathname === "/v1/bought" && request.method === "POST") return json(await markBought(request, env, ctx))
@@ -71,15 +79,27 @@ async function startAuth(request: Request, env: Env, url: URL): Promise<Response
   const origin = originOf(returnTo)
   if (!origin || !allowedOrigin(env, origin)) throw new Error("origin")
 
-  const verifier = randomId(48)
-  const challenge = await pkceChallenge(verifier)
-  const state = randomId(24)
-  const record: AuthState = { verifier, returnTo, origin }
-  await env.SESSIONS.put(`state:${state}`, JSON.stringify(record), { expirationTtl: STATE_TTL })
-
   // Only force consent when the client asks — minting a refresh token every login
   // burns Google's per-client refresh-token quota and invalidates older sessions.
   const prompt = url.searchParams.get("prompt") === "consent" ? "consent select_account" : "select_account"
+  return Response.redirect(await googleSignIn(env, url, prompt, { returnTo }), 302)
+}
+
+async function startAlexaAuth(request: Request, env: Env, url: URL): Promise<Response> {
+  requireSecrets(env)
+  const started = await startLinking(request, env, url)
+  if (started instanceof Response) return started
+  // Linking happens once, and needs a refresh token of its own.
+  const location = await googleSignIn(env, url, "consent select_account", { returnTo: "", linking: started.id })
+  return new Response(null, { status: 302, headers: { Location: location, "Set-Cookie": started.cookie, "Cache-Control": "no-store" } })
+}
+
+async function googleSignIn(env: Env, url: URL, prompt: string, details: Omit<AuthState, "verifier">): Promise<string> {
+  const verifier = randomId(48)
+  const challenge = await pkceChallenge(verifier)
+  const state = randomId(24)
+  const record: AuthState = { verifier, ...details }
+  await env.SESSIONS.put(`state:${state}`, JSON.stringify(record), { expirationTtl: STATE_TTL })
 
   const google = new URL("https://accounts.google.com/o/oauth2/v2/auth")
   google.searchParams.set("client_id", env.GOOGLE_CLIENT_ID)
@@ -92,7 +112,7 @@ async function startAuth(request: Request, env: Env, url: URL): Promise<Response
   google.searchParams.set("state", state)
   google.searchParams.set("code_challenge", challenge)
   google.searchParams.set("code_challenge_method", "S256")
-  return Response.redirect(google.toString(), 302)
+  return google.toString()
 }
 
 async function finishAuth(request: Request, env: Env, url: URL): Promise<Response> {
@@ -104,7 +124,9 @@ async function finishAuth(request: Request, env: Env, url: URL): Promise<Respons
   await env.SESSIONS.delete(`state:${state}`)
   if (!raw) return closePopup(null, "auth")
   const record = JSON.parse(raw) as AuthState
-  if (error || !code) return closePopup(record.returnTo, error || "auth")
+  if (error || !code) {
+    return record.linking ? chooseList(request, env, record.linking, null) : closePopup(record.returnTo, error || "auth")
+  }
 
   const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -123,6 +145,10 @@ async function finishAuth(request: Request, env: Env, url: URL): Promise<Respons
     expires_in?: number
     refresh_token?: string
     error?: string
+  }
+  if (record.linking) {
+    const { access_token, refresh_token } = tokens
+    return chooseList(request, env, record.linking, access_token && refresh_token ? { access_token, refresh_token } : null)
   }
   if (!tokenResponse.ok || !tokens.access_token) {
     return closePopup(record.returnTo, tokens.error || "auth")
@@ -318,17 +344,4 @@ function json(data: unknown, status = 200): Response {
       "Cache-Control": "no-store",
     },
   })
-}
-
-function randomId(bytes: number): string {
-  const data = crypto.getRandomValues(new Uint8Array(bytes))
-  return [...data].map((value) => value.toString(16).padStart(2, "0")).join("")
-}
-
-async function pkceChallenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
-  const bytes = new Uint8Array(digest)
-  let binary = ""
-  for (const value of bytes) binary += String.fromCharCode(value)
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "")
 }
