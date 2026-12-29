@@ -1,0 +1,363 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "my groceries",
+      "intents": [
+        {
+          "name": "AddIntent",
+          "slots": [
+            {
+              "name": "item",
+              "type": "AMAZON.SearchQuery"
+            },
+            {
+              "name": "product",
+              "type": "PRODUCT"
+            }
+          ],
+          "samples": [
+            "add {item}",
+            "to add {item}",
+            "put {item}",
+            "to put {item}",
+            "get {item}",
+            "buy {item}",
+            "to buy {item}",
+            "we need {item}",
+            "i need {item}",
+            "we're out of {item}",
+            "{product}"
+          ]
+        },
+        {
+          "name": "RemoveIntent",
+          "slots": [
+            {
+              "name": "item",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "remove {item}",
+            "to remove {item}",
+            "delete {item}",
+            "to delete {item}",
+            "take off {item}",
+            "to take off {item}",
+            "we don't need {item}",
+            "i don't need {item}"
+          ]
+        },
+        {
+          "name": "ReadIntent",
+          "slots": [],
+          "samples": [
+            "what's on the list",
+            "what is on the list",
+            "what's on my list",
+            "what do we need",
+            "what do i need to buy",
+            "read the list",
+            "to read the list"
+          ]
+        },
+        {
+          "name": "PairIntent",
+          "slots": [
+            {
+              "name": "code",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "the code is {code}",
+            "my code is {code}",
+            "code {code}",
+            "that the code is {code}"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "name": "PRODUCT",
+          "values": [
+            {
+              "name": {
+                "value": "milk"
+              }
+            },
+            {
+              "name": {
+                "value": "bread"
+              }
+            },
+            {
+              "name": {
+                "value": "eggs"
+              }
+            },
+            {
+              "name": {
+                "value": "tortillas"
+              }
+            },
+            {
+              "name": {
+                "value": "rice"
+              }
+            },
+            {
+              "name": {
+                "value": "beans"
+              }
+            },
+            {
+              "name": {
+                "value": "chicken"
+              }
+            },
+            {
+              "name": {
+                "value": "ground beef"
+              }
+            },
+            {
+              "name": {
+                "value": "ham"
+              }
+            },
+            {
+              "name": {
+                "value": "cheese"
+              }
+            },
+            {
+              "name": {
+                "value": "sour cream"
+              }
+            },
+            {
+              "name": {
+                "value": "yogurt"
+              }
+            },
+            {
+              "name": {
+                "value": "butter"
+              }
+            },
+            {
+              "name": {
+                "value": "avocados"
+              }
+            },
+            {
+              "name": {
+                "value": "tomatoes"
+              }
+            },
+            {
+              "name": {
+                "value": "onions"
+              }
+            },
+            {
+              "name": {
+                "value": "garlic"
+              }
+            },
+            {
+              "name": {
+                "value": "potatoes"
+              }
+            },
+            {
+              "name": {
+                "value": "carrots"
+              }
+            },
+            {
+              "name": {
+                "value": "limes"
+              }
+            },
+            {
+              "name": {
+                "value": "bananas"
+              }
+            },
+            {
+              "name": {
+                "value": "apples"
+              }
+            },
+            {
+              "name": {
+                "value": "oranges"
+              }
+            },
+            {
+              "name": {
+                "value": "strawberries"
+              }
+            },
+            {
+              "name": {
+                "value": "lettuce"
+              }
+            },
+            {
+              "name": {
+                "value": "cilantro"
+              }
+            },
+            {
+              "name": {
+                "value": "coffee"
+              }
+            },
+            {
+              "name": {
+                "value": "sugar"
+              }
+            },
+            {
+              "name": {
+                "value": "salt"
+              }
+            },
+            {
+              "name": {
+                "value": "oil"
+              }
+            },
+            {
+              "name": {
+                "value": "pasta"
+              }
+            },
+            {
+              "name": {
+                "value": "tuna"
+              }
+            },
+            {
+              "name": {
+                "value": "cereal"
+              }
+            },
+            {
+              "name": {
+                "value": "oatmeal"
+              }
+            },
+            {
+              "name": {
+                "value": "cookies"
+              }
+            },
+            {
+              "name": {
+                "value": "water"
+              }
+            },
+            {
+              "name": {
+                "value": "juice"
+              }
+            },
+            {
+              "name": {
+                "value": "soda"
+              }
+            },
+            {
+              "name": {
+                "value": "beer"
+              }
+            },
+            {
+              "name": {
+                "value": "toilet paper"
+              }
+            },
+            {
+              "name": {
+                "value": "paper towels"
+              }
+            },
+            {
+              "name": {
+                "value": "soap"
+              }
+            },
+            {
+              "name": {
+                "value": "detergent"
+              }
+            },
+            {
+              "name": {
+                "value": "bleach"
+              }
+            },
+            {
+              "name": {
+                "value": "shampoo"
+              }
+            },
+            {
+              "name": {
+                "value": "toothpaste"
+              }
+            },
+            {
+              "name": {
+                "value": "deodorant"
+              }
+            },
+            {
+              "name": {
+                "value": "diapers"
+              }
+            },
+            {
+              "name": {
+                "value": "dog food"
+              }
+            },
+            {
+              "name": {
+                "value": "cat food"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="26 21 68 80">
+  <title>My Groceries</title>
+  <path d="M33.4 37.2 C46 37.2 53 33.7 60 28.1 C67 33.7 74 37.2 86.6 37.2 L86.6 58.9 C86.6 77.1 75.4 88.3 60 93.9 C44.6 88.3 33.4 77.1 33.4 58.9 Z" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M45.5 47.5 L50 47.5 L54.2 65.5 L70 65.5 L73.5 53 L51.4 53" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#FFFFFF"><circle cx="56.5" cy="73" r="2.7"/><circle cx="68" cy="73" r="2.7"/></g>
+</svg>

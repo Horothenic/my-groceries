@@ -1,0 +1,394 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "mis compras",
+      "intents": [
+        {
+          "name": "AddIntent",
+          "slots": [
+            {
+              "name": "item",
+              "type": "AMAZON.SearchQuery"
+            },
+            {
+              "name": "product",
+              "type": "PRODUCT"
+            }
+          ],
+          "samples": [
+            "agrega {item}",
+            "agregue {item}",
+            "agregar {item}",
+            "que agregue {item}",
+            "añade {item}",
+            "añada {item}",
+            "que añada {item}",
+            "pon {item}",
+            "ponga {item}",
+            "que ponga {item}",
+            "apunta {item}",
+            "apunte {item}",
+            "que apunte {item}",
+            "anota {item}",
+            "anote {item}",
+            "que anote {item}",
+            "necesito {item}",
+            "necesitamos {item}",
+            "falta {item}",
+            "faltan {item}",
+            "hay que comprar {item}",
+            "{product}"
+          ]
+        },
+        {
+          "name": "RemoveIntent",
+          "slots": [
+            {
+              "name": "item",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "quita {item}",
+            "quite {item}",
+            "que quite {item}",
+            "borra {item}",
+            "borre {item}",
+            "que borre {item}",
+            "elimina {item}",
+            "elimine {item}",
+            "que elimine {item}",
+            "ya no necesito {item}",
+            "ya no necesitamos {item}"
+          ]
+        },
+        {
+          "name": "ReadIntent",
+          "slots": [],
+          "samples": [
+            "qué hay en la lista",
+            "qué hay",
+            "qué hay en mi lista",
+            "qué falta",
+            "qué falta comprar",
+            "qué tengo que comprar",
+            "lee la lista",
+            "que lea la lista",
+            "léeme la lista"
+          ]
+        },
+        {
+          "name": "PairIntent",
+          "slots": [
+            {
+              "name": "code",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "el código es {code}",
+            "mi código es {code}",
+            "código {code}",
+            "que el código es {code}"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "name": "PRODUCT",
+          "values": [
+            {
+              "name": {
+                "value": "leche"
+              }
+            },
+            {
+              "name": {
+                "value": "pan"
+              }
+            },
+            {
+              "name": {
+                "value": "huevos"
+              }
+            },
+            {
+              "name": {
+                "value": "tortillas"
+              }
+            },
+            {
+              "name": {
+                "value": "arroz"
+              }
+            },
+            {
+              "name": {
+                "value": "frijoles"
+              }
+            },
+            {
+              "name": {
+                "value": "pollo"
+              }
+            },
+            {
+              "name": {
+                "value": "carne molida"
+              }
+            },
+            {
+              "name": {
+                "value": "jamón"
+              }
+            },
+            {
+              "name": {
+                "value": "queso"
+              }
+            },
+            {
+              "name": {
+                "value": "crema"
+              }
+            },
+            {
+              "name": {
+                "value": "yogurt"
+              }
+            },
+            {
+              "name": {
+                "value": "mantequilla"
+              }
+            },
+            {
+              "name": {
+                "value": "aguacates"
+              }
+            },
+            {
+              "name": {
+                "value": "jitomate"
+              }
+            },
+            {
+              "name": {
+                "value": "tomate"
+              }
+            },
+            {
+              "name": {
+                "value": "cebolla"
+              }
+            },
+            {
+              "name": {
+                "value": "ajo"
+              }
+            },
+            {
+              "name": {
+                "value": "papas"
+              }
+            },
+            {
+              "name": {
+                "value": "zanahorias"
+              }
+            },
+            {
+              "name": {
+                "value": "limones"
+              }
+            },
+            {
+              "name": {
+                "value": "plátanos"
+              }
+            },
+            {
+              "name": {
+                "value": "manzanas"
+              }
+            },
+            {
+              "name": {
+                "value": "naranjas"
+              }
+            },
+            {
+              "name": {
+                "value": "fresas"
+              }
+            },
+            {
+              "name": {
+                "value": "lechuga"
+              }
+            },
+            {
+              "name": {
+                "value": "cilantro"
+              }
+            },
+            {
+              "name": {
+                "value": "chiles"
+              }
+            },
+            {
+              "name": {
+                "value": "café"
+              }
+            },
+            {
+              "name": {
+                "value": "azúcar"
+              }
+            },
+            {
+              "name": {
+                "value": "sal"
+              }
+            },
+            {
+              "name": {
+                "value": "aceite"
+              }
+            },
+            {
+              "name": {
+                "value": "pasta"
+              }
+            },
+            {
+              "name": {
+                "value": "atún"
+              }
+            },
+            {
+              "name": {
+                "value": "cereal"
+              }
+            },
+            {
+              "name": {
+                "value": "avena"
+              }
+            },
+            {
+              "name": {
+                "value": "galletas"
+              }
+            },
+            {
+              "name": {
+                "value": "agua"
+              }
+            },
+            {
+              "name": {
+                "value": "jugo"
+              }
+            },
+            {
+              "name": {
+                "value": "refresco"
+              }
+            },
+            {
+              "name": {
+                "value": "cerveza"
+              }
+            },
+            {
+              "name": {
+                "value": "papel de baño"
+              }
+            },
+            {
+              "name": {
+                "value": "servilletas"
+              }
+            },
+            {
+              "name": {
+                "value": "jabón"
+              }
+            },
+            {
+              "name": {
+                "value": "detergente"
+              }
+            },
+            {
+              "name": {
+                "value": "suavizante"
+              }
+            },
+            {
+              "name": {
+                "value": "cloro"
+              }
+            },
+            {
+              "name": {
+                "value": "champú"
+              }
+            },
+            {
+              "name": {
+                "value": "pasta de dientes"
+              }
+            },
+            {
+              "name": {
+                "value": "desodorante"
+              }
+            },
+            {
+              "name": {
+                "value": "pañales"
+              }
+            },
+            {
+              "name": {
+                "value": "comida para perro"
+              }
+            },
+            {
+              "name": {
+                "value": "comida para gato"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
