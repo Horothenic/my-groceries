@@ -11,4 +11,4 @@ id = "5b1b66e52281420c9c0baff838cee2ef"
 ALLOWED_ORIGINS = "http://127.0.0.1:5176,http://localhost:5176,https://mygroceries.horothenic.com"
 # From the Alexa developer console: "amzn1.ask.skill.…". Empty turns Alexa off.
 # Secrets, set with `npx wrangler secret put`: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ALEXA_CLIENT_SECRET.
-ALEXA_SKILL_ID = ""
+ALEXA_SKILL_ID = "amzn1.ask.skill.8e652708-c4f3-4382-9ee2-2525b3deba63"
