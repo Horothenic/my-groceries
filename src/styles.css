@@ -666,12 +666,15 @@ button { font: inherit; color: inherit; }
   margin: 0 auto;
   padding: 16px max(16px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
+/* Hidden once the row has slid back, or its red shows through as a hairline at some zoom levels. */
+.entry-swipe-delete.idle { visibility: hidden; transition: visibility 0s 0.25s; }
+.list .empty { margin-top: 0; }
 .list.off { display: none; }
 /* Landscape shows List and Usuals together, each with its own scroll. The width keeps out a
    phone held upright whose keyboard leaves less height than width. */
 @media (orientation: landscape) and (min-width: 560px) {
   .segment { display: none; }
-  .list-scroll { display: grid; grid-template-columns: 1fr 1fr; width: min(1200px, 100%); margin-inline: auto; overflow: hidden; }
+  .list-scroll { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
   .list, .list.off { display: block; width: 100%; min-width: 0; overflow: auto; }
   .list:first-child { padding-right: 16px; }
   .list + .list { padding-left: 16px; border-left: 1px solid var(--line); }
@@ -746,7 +749,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .share-card > div:empty { display: none; }
 .remember { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--text-soft); font-size: 13px; cursor: pointer; }
 .remember input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--ok); }
-.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pane-head { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pane-head .menu-btn { height: 36px; }
 .usual-row { display: flex; align-items: center; }
 .usual-row .entry-note { white-space: normal; }

@@ -92,7 +92,9 @@ export function App() {
       <main className="list-scroll">
         {/* Both stay on the page: in landscape the styles show them side by side. */}
         <div className={pane === "list" ? "list" : "list off"}>
-          <h1>To buy</h1>
+          <div className="pane-head">
+            <h1>To buy</h1>
+          </div>
           <p className="list-sub">
             {items.length === 1 ? "1 item" : `${items.length} items`}
             {list.link && !list.link.owned && <PeopleIcon />}
@@ -233,7 +235,7 @@ function ItemRow({ item, onBought, onEdit, onDelete }: { item: Item; onBought: (
 
   return (
     <div className="entry-swipe">
-      <button type="button" className="entry-swipe-delete" tabIndex={opened ? 0 : -1} aria-hidden={!opened} onClick={onDelete}>
+      <button type="button" className={offset === 0 ? "entry-swipe-delete idle" : "entry-swipe-delete"} tabIndex={opened ? 0 : -1} aria-hidden={!opened} onClick={onDelete}>
         Delete
       </button>
       <div
