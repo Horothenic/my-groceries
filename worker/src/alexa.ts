@@ -63,16 +63,21 @@ export async function handleAlexa(request: Request, env: Env, ctx: ExecutionCont
   const raw = await request.text()
   try {
     await verifyAlexa(request, raw)
-  } catch {
+  } catch (error) {
+    console.warn("Alexa request refused:", error instanceof Error ? error.message : error)
     // Amazon checks that a request it did not sign gets exactly this.
     return Response.json({ error: "signature" }, { status: 400 })
   }
   const data = JSON.parse(raw) as AlexaRequest
-  if (!env.ALEXA_SKILL_ID || data.context?.System?.application?.applicationId !== env.ALEXA_SKILL_ID) throw new Error("auth")
+  if (!env.ALEXA_SKILL_ID || data.context?.System?.application?.applicationId !== env.ALEXA_SKILL_ID) {
+    console.warn("Alexa request refused: another skill")
+    throw new Error("auth")
+  }
   if (data.request.type === "SessionEndedRequest") return Response.json({ version: "1.0", response: {} })
 
   const language: Language = data.request.locale?.startsWith("es") ? "es" : "en"
   const reply = await answer(data, env, ctx, language).catch((error: unknown): Reply => {
+    console.warn("Alexa request failed:", error instanceof Error ? error.message : "unknown")
     const dead = error instanceof GoogleError && error.message !== "network"
     return dead ? { say: TEXT[language].relink, link: true } : { say: TEXT[language].failed }
   })
