@@ -31,7 +31,7 @@ The Worker in `worker/` keeps the long Google sign-in, like in My Money. It is a
 
 ## Google and Cloudflare setup
 
-1. In the Google Cloud project My Money uses, the Drive API and the Picker API should already be on. In the OAuth client add:
+1. Create a Google Cloud project of its own, as My List and My Fitness have. Sharing My Money's would show that name at sign-in, and the sign-in kept for Alexa and Claude would also reach My Money's files. Enable the **Google Drive API** and the **Google Picker API**, set up the consent screen with the `drive.file` scope, and create an OAuth client of type **Web application**:
    - Origins: `http://localhost:5176`, `http://127.0.0.1:5176`, `https://mygroceries.horothenic.com`
    - Redirect URI: `https://my-groceries-auth.horothenic.workers.dev/auth/callback`
 
