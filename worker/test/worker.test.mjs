@@ -15,7 +15,7 @@ const FILE = "drive-file-0001"
 const CHAIN = "https://s3.amazonaws.com/echo.api/echo-api-cert.pem"
 let dir, mf, kv, leafKey
 const pem = {}
-const google = { doc: null, dead: false, lists: [], user: "111", created: 0 }
+const google = { doc: null, dead: false, lists: [], user: "111", created: 0, granted: false }
 const tokens = {}
 
 before(async () => {
@@ -58,12 +58,12 @@ async function outbound(request) {
   const url = new URL(request.url)
   if (url.hostname === "oauth2.googleapis.com") {
     if (google.dead) return Response.json({ error: "invalid_grant" }, { status: 400 })
-    return Response.json({ access_token: "access-1", expires_in: 3600, refresh_token: "refresh-1" })
+    return Response.json({ access_token: "access-1", expires_in: 3600, ...(google.granted ? {} : { refresh_token: "refresh-1" }) })
   }
   if (url.href === CHAIN) return new Response(pem.good)
   if (url.href === CHAIN.replace("cert", "other")) return new Response(pem.other)
   assert.equal(request.headers.get("Authorization"), "Bearer access-1")
-  if (url.pathname.endsWith("/about")) return Response.json({ user: { permissionId: google.user } })
+  if (url.pathname.endsWith("/about")) return Response.json({ user: { permissionId: google.user, emailAddress: "me@example.com" } })
   if (url.pathname === "/drive/v3/files") {
     if (request.method === "GET") return Response.json({ files: google.lists })
     google.created += 1
@@ -311,6 +311,22 @@ test("an Alexa change survives a phone writing over it", async () => {
   await new Promise((resolve) => setTimeout(resolve, 5_500))
   // Earlier tests may still be putting their own items back, so only look for this one.
   assert.ok(names().includes("Café"))
+})
+
+test("signing in to the app after linking Alexa asks for consent in the same window", async () => {
+  const start = async (path) => new URL((await get(path)).headers.get("Location"))
+  const back = (to) => `/auth/callback?state=${to.searchParams.get("state")}&code=google-code`
+  const first = await start(`/auth/start?return_to=${encodeURIComponent(ORIGIN)}`)
+  google.granted = true
+  const second = await start(back(first))
+  assert.equal(second.hostname, "accounts.google.com")
+  assert.deepEqual([second.searchParams.get("prompt"), second.searchParams.get("login_hint")], ["consent", "me@example.com"])
+  const third = await start(`/auth/start?return_to=${encodeURIComponent(ORIGIN)}`)
+  const again = await start(back(third))
+  assert.match(await (await get(back(again))).text(), /need_consent/, "never loops")
+  google.granted = false
+  const page = await (await get(back(second))).text()
+  assert.match(page, /"error":null,"session":"[0-9a-f]{64}"/)
 })
 
 test("Claude reads the list and marks items as bought", async () => {

@@ -81,6 +81,16 @@ export async function googleUserId(env: Env, refreshToken: string): Promise<stri
   return id
 }
 
+/** Empty when Drive does not say. */
+export async function googleEmail(token: string): Promise<string> {
+  try {
+    const response = await driveFetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", token)
+    return ((await response.json()) as { user?: { emailAddress?: string } }).user?.emailAddress ?? ""
+  } catch {
+    return ""
+  }
+}
+
 /** Fails unless this account can edit the file and the file is one of ours. */
 export async function requireListFile(env: Env, access: ListAccess): Promise<void> {
   const { access_token } = await refreshGoogleToken(env, access.refreshToken)

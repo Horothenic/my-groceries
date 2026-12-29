@@ -2,7 +2,7 @@ import { handleAlexa } from "./alexa"
 import { alexaToken, chooseList, finishLinking, startLinking } from "./alexaLink"
 import { listForClaude, markBought } from "./claude"
 import { pkceChallenge, randomId } from "./crypto"
-import { GoogleError, refreshGoogleToken } from "./google"
+import { GoogleError, googleEmail, refreshGoogleToken } from "./google"
 import { handleLinks } from "./links"
 
 const SCOPE = "https://www.googleapis.com/auth/drive.file"
@@ -26,6 +26,8 @@ type AuthState = {
   returnTo: string
   /** Set when the sign-in is to link Alexa, not for the app. */
   linking?: string
+  /** Google was already asked for consent, so do not ask again. */
+  consented?: boolean
 }
 
 type SessionRecord = {
@@ -82,7 +84,7 @@ async function startAuth(request: Request, env: Env, url: URL): Promise<Response
   // Only force consent when the client asks — minting a refresh token every login
   // burns Google's per-client refresh-token quota and invalidates older sessions.
   const prompt = url.searchParams.get("prompt") === "consent" ? "consent select_account" : "select_account"
-  return Response.redirect(await googleSignIn(env, url, prompt, { returnTo }), 302)
+  return Response.redirect(await googleSignIn(env, url, prompt, { returnTo, consented: prompt.startsWith("consent") }), 302)
 }
 
 async function startAlexaAuth(request: Request, env: Env, url: URL): Promise<Response> {
@@ -94,7 +96,7 @@ async function startAlexaAuth(request: Request, env: Env, url: URL): Promise<Res
   return new Response(null, { status: 302, headers: { Location: location, "Set-Cookie": started.cookie, "Cache-Control": "no-store" } })
 }
 
-async function googleSignIn(env: Env, url: URL, prompt: string, details: Omit<AuthState, "verifier">): Promise<string> {
+async function googleSignIn(env: Env, url: URL, prompt: string, details: Omit<AuthState, "verifier">, email = ""): Promise<string> {
   const verifier = randomId(48)
   const challenge = await pkceChallenge(verifier)
   const state = randomId(24)
@@ -109,6 +111,7 @@ async function googleSignIn(env: Env, url: URL, prompt: string, details: Omit<Au
   google.searchParams.set("access_type", "offline")
   google.searchParams.set("include_granted_scopes", "true")
   google.searchParams.set("prompt", prompt)
+  if (email) google.searchParams.set("login_hint", email)
   google.searchParams.set("state", state)
   google.searchParams.set("code_challenge", challenge)
   google.searchParams.set("code_challenge_method", "S256")
@@ -154,8 +157,18 @@ async function finishAuth(request: Request, env: Env, url: URL): Promise<Respons
     return closePopup(record.returnTo, tokens.error || "auth")
   }
   if (!tokens.refresh_token) {
-    // Already granted before — client should retry once with prompt=consent.
-    return closePopup(record.returnTo, "need_consent")
+    if (record.consented) return closePopup(record.returnTo, "need_consent")
+    // This account granted access before, by linking Alexa or on another device. Ask in this same window:
+    // phones block a second one.
+    const email = await googleEmail(tokens.access_token)
+    const again = await googleSignIn(
+      env,
+      url,
+      email ? "consent" : "consent select_account",
+      { returnTo: record.returnTo, consented: true },
+      email,
+    )
+    return new Response(null, { status: 302, headers: { Location: again, "Cache-Control": "no-store" } })
   }
 
   const sessionId = randomId(32)
