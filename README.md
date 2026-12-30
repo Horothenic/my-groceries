@@ -64,7 +64,9 @@ A usual says what a plain word means at home: "leche" can be 4 L, brand Lala, de
 
 ## Alexa
 
-Amazon closed its own shopping list to other apps on July 1, 2024 ([notice](https://developer.amazon.com/en-US/docs/alexa/ask-overviews/deprecated-features.html)), so "Alexa, agrega leche a la lista" cannot reach this app. This is a skill instead: "Alexa, dile a mis compras que agregue leche".
+Amazon closed its own shopping list to other apps on July 1, 2024 ([notice](https://developer.amazon.com/en-US/docs/alexa/ask-overviews/deprecated-features.html)), so "Alexa, agrega leche a la lista" cannot reach this app. This is a skill instead: "Alexa, dile a mi despensa que agregue leche".
+
+Say its name every time. With "mis compras", and with Alexa+ (early access) on, the Echo looked for one of Amazon's own lists instead of opening the skill.
 
 **It stays in development.** It works on every Echo of the Amazon account that created it, with no review and no need to publish. Each Alexa account links its own list by signing in with Google (`worker/src/alexaLink.ts`), so publishing it later needs no rework.
 
@@ -84,15 +86,15 @@ cd worker && openssl rand -hex 32 | tr -d '\n' | tee >(pbcopy) | npx wrangler se
    - Client ID: `alexa`
    - Secret: paste it from the clipboard
    - Scope: `list`
-7. Save and build the model. In the Test tab, set testing to **Development**.
+7. Save and build the model, and build it again after any change to the name or the phrases. In the Test tab, set testing to **Development**.
 8. Put the skill id (`amzn1.ask.skill.…`) in `ALEXA_SKILL_ID` in `worker/wrangler.toml` and deploy the Worker.
 9. In the Alexa app: More → Skills & Games → Your Skills → Dev → enable it, and sign in with Google.
 
 Then:
 
-- "Alexa, dile a mis compras que agregue dos leches y pan"
-- "Alexa, pregúntale a mis compras qué falta"
-- "Alexa, dile a mis compras que quite el pan"
+- "Alexa, dile a mi despensa que agregue dos leches y pan"
+- "Alexa, pregúntale a mi despensa qué falta"
+- "Alexa, dile a mi despensa que quite el pan"
 
 ## Claude
 

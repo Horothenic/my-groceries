@@ -289,7 +289,7 @@ test("Alexa adds, reads and removes", async () => {
   assert.deepEqual(names(), ["Huevos", "Leche", "Tomate"])
   assert.equal((await alexa("AddIntent", { item: "two apples" }, { locale: "en-US" })).say, "Added 2 apples.")
   const launch = await alexa(null)
-  assert.match(launch.say, /Mis compras.*\?$/)
+  assert.match(launch.say, /Mi despensa.*\?$/)
   assert.equal(launch.end, false)
 })
 
