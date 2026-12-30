@@ -50,7 +50,7 @@ Alexa, dile a mi despensa que agregue leche
 Alexa, pregúntale a mi despensa qué falta
 ```
 
-**Íconos:** `branding/png/mi-despensa-108.png` (Small) y `branding/png/mi-despensa-512.png` (Large)
+**Íconos:** `branding/png/my-groceries-alexa-108.png` (Small) y `branding/png/my-groceries-alexa-512.png` (Large)
 
 **Category:** Shopping
 

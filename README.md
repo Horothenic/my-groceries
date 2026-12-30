@@ -66,12 +66,14 @@ A usual says what a plain word means at home: "leche" can be 4 L, brand Lala, de
 
 Amazon closed its own shopping list to other apps on July 1, 2024 ([notice](https://developer.amazon.com/en-US/docs/alexa/ask-overviews/deprecated-features.html)), so "Alexa, agrega leche a la lista" cannot reach this app. This is a skill instead: "Alexa, dile a mi despensa que agregue leche".
 
+The app is called My Groceries everywhere. Only Alexa in Spanish calls it "Mi Despensa", which is easier to say; in English the skill is "my groceries".
+
 Say its name every time. With "mis compras", and with Alexa+ (early access) on, the Echo looked for one of Amazon's own lists instead of opening the skill.
 
 **It stays in development.** It works on every Echo of the Amazon account that created it, with no review and no need to publish. Each Alexa account links its own list by signing in with Google (`worker/src/alexaLink.ts`), so publishing it later needs no rework.
 
 1. Sign in to the [Alexa developer console](https://developer.amazon.com/alexa/console/ask) with the Amazon account your Echo uses.
-2. Create a skill called `Mi Despensa`: type **Custom**, hosting **Provision your own**. Its language must match the Echo's.
+2. Create a skill: type **Custom**, hosting **Provision your own**. Its language must match the Echo's.
 3. Build → Interaction Model → JSON Editor: paste `alexa/es-MX.json`, `alexa/es-US.json` or `alexa/en-US.json`.
 4. Build → Endpoint → HTTPS: `https://my-groceries-auth.horothenic.workers.dev/alexa`, with the option for a sub-domain that has a **wildcard certificate**.
 5. Create the account linking secret. This stores it in the Worker and leaves it in the clipboard (macOS):
