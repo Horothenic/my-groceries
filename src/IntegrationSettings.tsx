@@ -95,6 +95,12 @@ export function IntegrationSettings({ fileId }: { fileId: string | null }) {
                   Adding items by voice only works on the developer’s own Echo devices for now. It isn’t in the Alexa store.
                 </p>
               )}
+              {status?.alexa && (
+                <p className="share-text">
+                  Say “Alexa, abre mi despensa”, then “agrega leche y pan”. Or all at once: “Alexa, dile a mi despensa que agregue leche”,
+                  “Alexa, pregúntale a mi despensa qué falta”, “Alexa, dile a mi despensa que quite el pan”.
+                </p>
+              )}
               <div className="share-member">
                 <span>
                   <span className="source-name">Claude</span>

@@ -71,7 +71,7 @@ Say its name every time. With "mis compras", and with Alexa+ (early access) on, 
 **It stays in development.** It works on every Echo of the Amazon account that created it, with no review and no need to publish. Each Alexa account links its own list by signing in with Google (`worker/src/alexaLink.ts`), so publishing it later needs no rework.
 
 1. Sign in to the [Alexa developer console](https://developer.amazon.com/alexa/console/ask) with the Amazon account your Echo uses.
-2. Create a skill: type **Custom**, hosting **Provision your own**. Its language must match the Echo's.
+2. Create a skill called `Mi Despensa`: type **Custom**, hosting **Provision your own**. Its language must match the Echo's.
 3. Build → Interaction Model → JSON Editor: paste `alexa/es-MX.json`, `alexa/es-US.json` or `alexa/en-US.json`.
 4. Build → Endpoint → HTTPS: `https://my-groceries-auth.horothenic.workers.dev/alexa`, with the option for a sub-domain that has a **wildcard certificate**.
 5. Create the account linking secret. This stores it in the Worker and leaves it in the clipboard (macOS):
@@ -88,7 +88,8 @@ cd worker && openssl rand -hex 32 | tr -d '\n' | tee >(pbcopy) | npx wrangler se
    - Scope: `list`
 7. Save and build the model, and build it again after any change to the name or the phrases. In the Test tab, set testing to **Development**.
 8. Put the skill id (`amzn1.ask.skill.…`) in `ALEXA_SKILL_ID` in `worker/wrangler.toml` and deploy the Worker.
-9. In the Alexa app: More → Skills & Games → Your Skills → Dev → enable it, and sign in with Google.
+9. Distribution → Skill Preview: fill it in from `alexa/ficha.md`, so the Alexa app shows what to say.
+10. In the Alexa app: More → Skills & Games → Your Skills → Dev → enable it, and sign in with Google.
 
 Then:
 
